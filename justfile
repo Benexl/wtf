@@ -1,0 +1,19 @@
+run *ARGS:
+    zig build run -- {{ ARGS }}
+
+build:
+    zig build
+
+check:
+    zig build check
+
+check-watch:
+    zig build check --watch -fincremental
+
+debug:
+    @just build
+    gdb ./zig-out/bin/wtf -ex 'break main.main' -ex 'run'
+
+debug-kitty:
+    @just build
+    kitty @ launch --type=overlay gdb ./zig-out/bin/wtf -ex 'break main.main' -ex 'run'

@@ -1,0 +1,13 @@
+.{
+    .name = .wtf,
+    .version = "0.0.1",
+    .dependencies = .{
+        .janet = .{
+            .url = "https://github.com/janet-lang/janet/archive/refs/tags/v1.43.1.tar.gz",
+            .hash = "N-V-__8AADzmJQAP8BOxoTfOvnJNnuMQrBgA-WhNlmjXO9KM",
+        },
+    },
+    .minimum_zig_version = "0.17.1",
+    .paths = .{""},
+    .fingerprint = 0x417ddf5873f475a2,
+}

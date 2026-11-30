@@ -1,0 +1,111 @@
+const std = @import("std");
+
+const Options = struct {
+    target: std.Build.ResolvedTarget,
+    optimize: std.lang.Optimize,
+    strip: bool = true,
+    pic: bool = true,
+};
+
+pub fn getJanetLibrary(b: *std.Build, options: Options) *std.Build.Step.Compile {
+    const upstream = b.dependency("janet", .{});
+
+    const bootstrap_exe = b.addExecutable(.{
+        .name = "janet-boot",
+        .root_module = b.createModule(.{
+            .target = b.graph.host,
+            .link_libc = true,
+        }),
+    });
+    bootstrap_exe.root_module.addIncludePath(upstream.path("src/conf"));
+    bootstrap_exe.root_module.addIncludePath(upstream.path("src/include"));
+    bootstrap_exe.root_module.addCSourceFiles(.{
+        .root = upstream.path(""),
+        .files = bootstrap_files,
+        .flags = cflags ++ .{"-DJANET_BOOTSTRAP"},
+    });
+    const bootstrap_run = b.addRunArtifact(bootstrap_exe);
+    bootstrap_run.addDirectoryArg2(upstream.path(""), .{});
+    const janet_c = bootstrap_run.captureStdOut(.{ .basename = "janet.c" });
+
+    const translation = b.addTranslateC(.{
+        .root_source_file = upstream.path("src/include/janet.h"),
+        .target = options.target,
+        .optimize = options.optimize,
+        .link_libc = true,
+    });
+    translation.addIncludePath(upstream.path("src/conf"));
+    translation.addIncludePath(upstream.path("src/include"));
+
+    var lib = b.addLibrary(.{
+        .name = "janet",
+        .linkage = .static,
+        .root_module = translation.createModule(),
+    });
+    lib.root_module.strip = options.strip;
+    lib.root_module.pic = options.pic;
+
+    lib.installHeader(upstream.path("src/conf/janetconf.h"), "janetconf.h");
+    lib.installHeader(upstream.path("src/include/janet.h"), "janet.h");
+
+    lib.root_module.addCSourceFile(.{
+        .file = janet_c,
+        .language = .c,
+        .flags = cflags,
+    });
+
+    b.installArtifact(lib);
+
+    return lib;
+}
+
+const cflags: []const []const u8 = &.{ "-std=c99", "-fvisibility=hidden" };
+
+const bootstrap_files: []const []const u8 = &.{
+    "src/core/abstract.c",
+    "src/core/array.c",
+    "src/core/asm.c",
+    "src/core/buffer.c",
+    "src/core/bytecode.c",
+    "src/core/capi.c",
+    "src/core/cfuns.c",
+    "src/core/compile.c",
+    "src/core/corelib.c",
+    "src/core/debug.c",
+    "src/core/emit.c",
+    "src/core/ev.c",
+    "src/core/ffi.c",
+    "src/core/fiber.c",
+    "src/core/filewatch.c",
+    "src/core/gc.c",
+    "src/core/inttypes.c",
+    "src/core/io.c",
+    "src/core/marsh.c",
+    "src/core/math.c",
+    "src/core/net.c",
+    "src/core/os.c",
+    "src/core/parse.c",
+    "src/core/peg.c",
+    "src/core/pp.c",
+    "src/core/regalloc.c",
+    "src/core/run.c",
+    "src/core/specials.c",
+    "src/core/state.c",
+    "src/core/string.c",
+    "src/core/strtod.c",
+    "src/core/struct.c",
+    "src/core/symcache.c",
+    "src/core/table.c",
+    "src/core/tuple.c",
+    "src/core/util.c",
+    "src/core/value.c",
+    "src/core/vector.c",
+    "src/core/vm.c",
+    "src/core/wrap.c",
+    "src/boot/array_test.c",
+    "src/boot/boot.c",
+    "src/boot/buffer_test.c",
+    "src/boot/number_test.c",
+    "src/boot/system_test.c",
+    "src/boot/table_test.c",
+};
