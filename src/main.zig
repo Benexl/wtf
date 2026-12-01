@@ -21,14 +21,14 @@ pub fn main(init: std.process.Init) !u8 {
     const arena = init.arena.allocator();
 
     const args = try init.minimal.args.toSlice(arena);
-    var wtf_config: Config = .{};
+    var config: Config = .{};
 
     if (args.len > 1) {
         if (std.meta.stringToEnum(CmdlineOpts, args[1])) |option| {
             switch (option) {
                 .@"-h", .@"--help" => printHelp(io),
                 .@"--version" => printVersion(io),
-                .@"--verbose" => wtf_config.verbose = true,
+                .@"--verbose" => config.verbose = true,
             }
         } else {
             return @backingInt(ExitCode.unknown_option);
@@ -52,14 +52,10 @@ const helpMsg =
 
 fn printVersion(io: std.Io) void {
     _ = io;
-    std.debug.print("wtf {}.{}.{} GPL Copyright © 30th, November 2026 ", .{ version.major, version.patch, version.minor });
+    std.debug.print("wtf {}.{}.{} GPL Copyright © Benexl 30th, November 2026\n", .{ version.major, version.patch, version.minor });
 }
 
-const version = std.SemanticVersion{
-    .major = 0,
-    .patch = 0,
-    .minor = 1,
-};
+const version = @import("build_options").version;
 
 const CmdlineOpts = enum {
     @"-h",
