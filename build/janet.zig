@@ -4,14 +4,14 @@ const Options = struct {
     target: std.Build.ResolvedTarget,
     optimize: std.lang.Optimize,
     strip: bool = true,
-    pic: bool = true,
+    pic: bool = false,
 };
 
 pub fn getJanetLibrary(b: *std.Build, options: Options) *std.Build.Step.Compile {
     const upstream = b.dependency("janet", .{});
 
     const bootstrap_exe = b.addExecutable(.{
-        .name = "janet-boot",
+        .name = "janet-bootstrap",
         .root_module = b.createModule(.{
             .target = b.graph.host,
             .link_libc = true,
