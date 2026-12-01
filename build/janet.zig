@@ -4,7 +4,6 @@ const Options = struct {
     target: std.Build.ResolvedTarget,
     optimize: std.lang.Optimize,
     strip: bool = true,
-    pic: bool = false,
 };
 
 pub fn getJanetLibrary(b: *std.Build, options: Options) *std.Build.Step.Compile {
@@ -27,6 +26,7 @@ pub fn getJanetLibrary(b: *std.Build, options: Options) *std.Build.Step.Compile 
     const bootstrap_run = b.addRunArtifact(bootstrap_exe);
     bootstrap_run.addDirectoryArg2(upstream.path(""), .{});
     const janet_c = bootstrap_run.captureStdOut(.{ .basename = "janet.c" });
+    _ = bootstrap_run.captureStdErr(.{});
 
     const translation = b.addTranslateC(.{
         .root_source_file = upstream.path("src/include/janet.h"),
@@ -43,7 +43,6 @@ pub fn getJanetLibrary(b: *std.Build, options: Options) *std.Build.Step.Compile 
         .root_module = translation.createModule(),
     });
     lib.root_module.strip = options.strip;
-    lib.root_module.pic = options.pic;
 
     lib.installHeader(upstream.path("src/conf/janetconf.h"), "janetconf.h");
     lib.installHeader(upstream.path("src/include/janet.h"), "janet.h");
