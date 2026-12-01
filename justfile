@@ -21,6 +21,9 @@ debug-kitty:
     @just build
     kitty @ launch --type=overlay gdb ./zig-out/bin/wtf -ex 'break main.main' -ex 'run'
 
+license:
+    zig build license
+
 clean:
     rm -rf ./zig-out
     rm -rf ./zig-pkg
