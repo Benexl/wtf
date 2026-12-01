@@ -6,7 +6,7 @@ const Options = struct {
     strip: bool = true,
 };
 
-pub fn getJanetLibrary(b: *std.Build, options: Options) *std.Build.Step.Compile {
+pub fn addJanetLibrary(b: *std.Build, options: Options) *std.Build.Step.Compile {
     const upstream = b.dependency("janet", .{});
 
     const bootstrap_exe = b.addExecutable(.{
@@ -35,7 +35,6 @@ pub fn getJanetLibrary(b: *std.Build, options: Options) *std.Build.Step.Compile 
         .link_libc = true,
     });
     translation.addIncludePath(upstream.path("src/conf"));
-    translation.addIncludePath(upstream.path("src/include"));
 
     var lib = b.addLibrary(.{
         .name = "janet",
@@ -44,16 +43,11 @@ pub fn getJanetLibrary(b: *std.Build, options: Options) *std.Build.Step.Compile 
     });
     lib.root_module.strip = options.strip;
 
-    lib.installHeader(upstream.path("src/conf/janetconf.h"), "janetconf.h");
-    lib.installHeader(upstream.path("src/include/janet.h"), "janet.h");
-
     lib.root_module.addCSourceFile(.{
         .file = janet_c,
         .language = .c,
         .flags = cflags,
     });
-
-    b.installArtifact(lib);
 
     return lib;
 }

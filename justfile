@@ -4,6 +4,9 @@ run *ARGS:
 build:
     zig build
 
+build-release:
+    zig build -Doptimize=ReleaseFast
+
 check:
     zig build check
 
