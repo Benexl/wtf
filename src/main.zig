@@ -1,20 +1,6 @@
 const std = @import("std");
-const janet = @import("./janet.zig");
 
 pub fn main(init: std.process.Init) !u8 {
-    _ = janet.init();
-    defer janet.deinit();
-
-    const env = janet.coreEnv(null);
-
-    janet.cfunsPrefix(env, "foo", &janet.cfuns);
-
-    _ = janet.dostring(env,
-        \\(do
-        \\  (print "hello world")
-        \\  (print (foo/add 40 2)))
-    , "main", null);
-
     const io = init.io;
     const gpa = init.gpa;
     _ = gpa;
@@ -42,20 +28,59 @@ const Config = struct {
 };
 
 fn printHelp(io: std.Io) void {
-    _ = io;
-    std.debug.print("{s}\n", .{helpMsg});
+    var stdout: std.Io.File = .stdout();
+    var buffer: [4096]u8 = undefined;
+    var stdout_writer = stdout.writer(io, &buffer);
+    var writer = &stdout_writer.interface;
+
+    writer.print(helpMsg, .{}) catch @panic("Failed to write");
+
+    writer.flush() catch @panic("Failed to flush");
 }
 
 const helpMsg =
     \\usage: wtf
 ;
 
+const Ansi = struct {
+    title: []const u8 = "\x1b[38;2;42;195;222m",
+    bold: []const u8 = "\x1b[1m",
+    reset: []const u8 = "\x1b[0m",
+};
+
 fn printVersion(io: std.Io) void {
-    _ = io;
-    std.debug.print("wtf {}.{}.{} GPL Copyright © Benexl 30th, November 2026\n", .{ version.major, version.patch, version.minor });
+    const ansi: Ansi = .{};
+    const version_txt =
+        \\{[bold]s}wtf{[reset]s}    v{[wtf_major]}.{[wtf_minor]}.{[wtf_patch]} GPL 3.0 Copyright © 30th, November 2026 Benexl Projects
+        \\{[bold]s}Dependencies:{[reset]s}
+        \\{[bold]s}Zig{[reset]s}    v{[zig_major]}.{[zig_minor]}.{[zig_patch]} MIT Copyright © Zig contributors
+        \\{[bold]s}Janet{[reset]s}  v{[janet_major]}.{[janet_minor]}.{[janet_patch]} MIT Copyright © Calvin Rose and contributors
+    ;
+    var stdout: std.Io.File = .stdout();
+    var buffer: [128]u8 = undefined;
+    var stdout_writer = stdout.writer(io, &buffer);
+    var writer = &stdout_writer.interface;
+
+    writer.print(version_txt ++ "\n", .{
+        .wtf_major = version.major,
+        .wtf_minor = version.minor,
+        .wtf_patch = version.patch,
+        .zig_major = zig_version.major,
+        .zig_minor = zig_version.minor,
+        .zig_patch = zig_version.patch,
+        .janet_major = janet_version.major,
+        .janet_minor = janet_version.minor,
+        .janet_patch = janet_version.patch,
+        .bold = ansi.bold,
+        .reset = ansi.reset,
+    }) catch @panic("Failed to write");
+
+    writer.flush() catch @panic("Failed to flush");
 }
 
 const version = @import("build_options").version;
+const zig_version = @import("build_options").zig_version;
+const janet_version = @import("build_options").janet_version;
 
 const CmdlineOpts = enum {
     @"-h",

@@ -2,16 +2,19 @@ const std = @import("std");
 const build_zon = @import("build.zig.zon");
 
 const addJanetLibrary = @import("build/janet.zig").addJanetLibrary;
+const getJanetVersion = @import("build/janet.zig").getJanetVersion;
 
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
     const strip = switch (optimize) {
-        .fast, .small => true,
+        .fast, .small, .safe => true,
         else => false,
     };
 
-    const version = std.SemanticVersion.parse(build_zon.version) catch @panic("Failed to parse version");
+    const version = std.SemanticVersion.parse(build_zon.version) catch @panic("Failed to parse wtf version");
+    const zig_version = std.SemanticVersion.parse(build_zon.minimum_zig_version) catch @panic("Failed to parse Zig version");
+    const janet_version = getJanetVersion(build_zon.dependencies.janet.url);
 
     const mod = b.createModule(.{
         .root_source_file = b.path("src/main.zig"),
@@ -22,6 +25,8 @@ pub fn build(b: *std.Build) void {
 
     const options = b.addOptions();
     options.addOption(std.SemanticVersion, "version", version);
+    options.addOption(std.SemanticVersion, "zig_version", zig_version);
+    options.addOption(std.SemanticVersion, "janet_version", janet_version);
     mod.addOptions("build_options", options);
 
     const janet = addJanetLibrary(b, .{
