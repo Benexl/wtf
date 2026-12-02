@@ -1,4 +1,5 @@
 const std = @import("std");
+const ansi = @import("ansi.zig");
 
 pub fn main(init: std.process.Init) !u8 {
     const io = init.io;
@@ -42,14 +43,7 @@ const helpMsg =
     \\usage: wtf
 ;
 
-const Ansi = struct {
-    title: []const u8 = "\x1b[38;2;42;195;222m",
-    bold: []const u8 = "\x1b[1m",
-    reset: []const u8 = "\x1b[0m",
-};
-
 fn printVersion(io: std.Io) void {
-    const ansi: Ansi = .{};
     const version_txt =
         \\{[bold]s}wtf{[reset]s}    v{[wtf_major]}.{[wtf_minor]}.{[wtf_patch]} GPL 3.0 Copyright © 30th, November 2026 Benexl Projects
         \\{[bold]s}Dependencies:{[reset]s}
@@ -57,7 +51,7 @@ fn printVersion(io: std.Io) void {
         \\{[bold]s}Janet{[reset]s}  v{[janet_major]}.{[janet_minor]}.{[janet_patch]} MIT Copyright © Calvin Rose and contributors
     ;
     var stdout: std.Io.File = .stdout();
-    var buffer: [128]u8 = undefined;
+    var buffer: [512]u8 = undefined;
     var stdout_writer = stdout.writer(io, &buffer);
     var writer = &stdout_writer.interface;
 
