@@ -6,6 +6,10 @@ const addJanetLibrary = @import("build/janet.zig").addJanetLibrary;
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
+    const strip = switch (optimize) {
+        .fast, .small => true,
+        else => false,
+    };
 
     const version = std.SemanticVersion.parse(build_zon.version) catch @panic("Failed to parse version");
 
@@ -13,6 +17,7 @@ pub fn build(b: *std.Build) void {
         .root_source_file = b.path("src/main.zig"),
         .target = target,
         .optimize = optimize,
+        .strip = strip,
     });
 
     const options = b.addOptions();
@@ -22,6 +27,7 @@ pub fn build(b: *std.Build) void {
     const janet = addJanetLibrary(b, .{
         .target = target,
         .optimize = optimize,
+        .strip = strip,
     });
     mod.addImport("c_janet", janet.root_module);
     mod.linkLibrary(janet);
