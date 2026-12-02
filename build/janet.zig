@@ -54,7 +54,7 @@ pub fn addJanetLibrary(b: *std.Build, options: Options) *std.Build.Step.Compile 
     return lib;
 }
 
-pub fn getJanetVersion(url: []const u8) std.SemanticVersion {
+pub fn parseJanetVersion(url: []const u8) std.SemanticVersion {
     const tag_marker = "/tags/v";
     const idx = std.mem.indexOf(u8, url, tag_marker) orelse @panic("Failed to parse Janet url");
     var rest = url[idx + tag_marker.len ..];
