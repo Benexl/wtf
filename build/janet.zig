@@ -3,7 +3,7 @@ const std = @import("std");
 const Options = struct {
     target: std.Build.ResolvedTarget,
     optimize: std.lang.Optimize,
-    strip: bool = true,
+    strip: bool,
 };
 
 pub fn addJanetLibrary(b: *std.Build, options: Options) *std.Build.Step.Compile {
@@ -35,6 +35,7 @@ pub fn addJanetLibrary(b: *std.Build, options: Options) *std.Build.Step.Compile 
         .link_libc = true,
     });
     translation.addIncludePath(upstream.path("src/conf"));
+    translation.addIncludePath(upstream.path("src/include"));
 
     var lib = b.addLibrary(.{
         .name = "janet",
@@ -42,7 +43,8 @@ pub fn addJanetLibrary(b: *std.Build, options: Options) *std.Build.Step.Compile 
         .root_module = translation.createModule(),
     });
     lib.root_module.strip = options.strip;
-
+    lib.root_module.addIncludePath(upstream.path("src/conf"));
+    lib.root_module.addIncludePath(upstream.path("src/include"));
     lib.root_module.addCSourceFile(.{
         .file = janet_c,
         .language = .c,
