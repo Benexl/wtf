@@ -62,4 +62,20 @@ pub fn build(b: *std.Build) void {
         .root_module = mod,
     });
     check_step.dependOn(&check_exe.step);
+
+    // tools
+    const license_step = b.step("license", "Check wtf licensing");
+    const license_exe = b.addExecutable(.{
+        .name = "wtf-license",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("tools/license.zig"),
+            .target = b.graph.host,
+            .optimize = .debug,
+        }),
+    });
+    license_exe.root_module.addAnonymousImport("reuse_toml", .{
+        .root_source_file = b.path("REUSE.toml"),
+    });
+    const license_cmd = b.addRunArtifact(license_exe);
+    license_step.dependOn(&license_cmd.step);
 }
