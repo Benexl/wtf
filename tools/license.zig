@@ -41,14 +41,15 @@ pub fn main(init: std.process.Init) !u8 {
 
                     const header = applyComment(arena, file_path, header_writer.buffered());
 
-                    const file_handle = try cwd.openFile(io, file_path, .{ .mode = .read_only });
-                    defer file_handle.close(io);
+                    const first_bytes = blk: {
+                        const file_handle = try cwd.openFile(io, file_path, .{ .mode = .read_only });
+                        defer file_handle.close(io);
 
-                    var buffer: [4096]u8 = undefined;
-                    var freader = file_handle.reader(io, &buffer);
-                    var reader = &freader.interface;
-
-                    const first_bytes = try reader.readAllocShort(arena, header.len);
+                        var buffer: [4096]u8 = undefined;
+                        var freader = file_handle.reader(io, &buffer);
+                        var reader = &freader.interface;
+                        break :blk try reader.readAllocShort(arena, header.len);
+                    };
 
                     if (!std.mem.eql(u8, header, first_bytes)) {
                         std.debug.print("Missing license: {s}\n", .{file_path});
@@ -87,10 +88,10 @@ pub fn main(init: std.process.Init) !u8 {
                         const temp_file_path = try std.mem.join(arena, "", &.{ file_path, ".tmp" });
                         {
                             const temp_file_handle = try cwd.createFile(io, temp_file_path, .{});
-                            temp_file_handle.close(io);
+                            defer temp_file_handle.close(io);
 
-                            var tbuffer: [4096]u8 = undefined;
-                            var twriter = temp_file_handle.writer(io, &tbuffer);
+                            var buffer: [4096]u8 = undefined;
+                            var twriter = temp_file_handle.writer(io, &buffer);
                             var writer = &twriter.interface;
 
                             _ = try writer.write(header);
@@ -99,13 +100,9 @@ pub fn main(init: std.process.Init) !u8 {
                             try writer.flush();
                         }
 
-                        const a = try cwd.openFile(io, temp_file_path, .{ .mode = .read_write });
-                        defer a.close(io);
-
-                        const b = try cwd.openFile(io, file_path, .{ .mode = .write_only });
-                        defer b.close(io);
-
-                        try cwd.rename(a, cwd, b, io);
+                        try cwd.rename(temp_file_path, cwd, file_path, io);
+                    } else {
+                        std.debug.print("Skipping: {s}\n", .{file_path});
                     }
                 }
             }
@@ -228,12 +225,16 @@ const ReuseTable = struct {
 
         // Parse the reuse version
         var version: u8 = undefined;
-        if (toml_iterator.next()) |version_line| {
-            const version_start = "version = ";
-            if (!std.mem.startsWith(u8, version_line, version_start)) {
-                @panic("Reuse Version unspecified");
+        const version_start = "version = ";
+        while (toml_iterator.next()) |line| {
+            if (std.mem.startsWith(u8, line, version_start)) {
+                version = std.fmt.parseInt(u8, line[version_start.len..], 10) catch @panic("Invalid integer for reuse version");
+                break;
             }
-            version = std.fmt.parseInt(u8, version_line[version_start.len..], 10) catch @panic("Invalid integer for reuse version");
+
+            if (!std.mem.startsWith(u8, line, "#")) {
+                @panic("Only comments are allowed before versionkv");
+            }
         } else {
             @panic("Missing version line at top level");
         }
