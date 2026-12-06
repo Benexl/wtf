@@ -77,5 +77,6 @@ pub fn build(b: *std.Build) void {
         .root_source_file = b.path("REUSE.toml"),
     });
     const license_cmd = b.addRunArtifact(license_exe);
+    license_cmd.addPassthruArgs();
     license_step.dependOn(&license_cmd.step);
 }
