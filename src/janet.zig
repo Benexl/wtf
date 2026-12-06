@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 30th November, 2026 Benexl and Contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
 const c = @import("c_janet");
 
 pub const init = c.janet_init;
