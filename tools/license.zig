@@ -2,13 +2,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 const std = @import("std");
 
-const reuse_toml = @embedFile("reuse_toml");
+const CmdlineOptions = enum {
+    @"--check",
+    @"--apply",
+};
 
 pub fn main(init: std.process.Init) !u8 {
     const arena = init.arena.allocator();
     const io = init.io;
 
-    const reuse_table: ReuseTable = .fromToml(arena, reuse_toml);
+    const reuse_toml = @embedFile("reuse_toml");
+    const reuse_table = try ReuseTable.fromToml(arena, reuse_toml);
 
     const args = try init.minimal.args.toSlice(arena);
 
@@ -27,21 +31,23 @@ pub fn main(init: std.process.Init) !u8 {
         return 1;
     };
 
+    var return_code: u8 = 0;
     const cwd: std.Io.Dir = .cwd();
     switch (cmdline_option) {
         .@"--check" => {
             for (reuse_table.annotations) |annotation| {
+                var header_aw: std.Io.Writer.Allocating = .init(arena);
+                defer header_aw.deinit();
+
+                var header_writer = &header_aw.writer;
+                try header_writer.print(header_template, .{
+                    .copyright_text = annotation.spdx_file_copyright_text,
+                    .license_identifier = annotation.spdx_license_identifier,
+                });
+
+                const header_raw: []const u8 = header_writer.buffered();
                 for (try annotation.parsePaths(arena, io)) |file_path| {
-                    var header_aw: std.Io.Writer.Allocating = .init(arena);
-                    defer header_aw.deinit();
-
-                    var header_writer = &header_aw.writer;
-                    try header_writer.print(header_template, .{
-                        .copyright_text = annotation.spdx_file_copyright_text,
-                        .license_identifier = annotation.spdx_license_identifier,
-                    });
-
-                    const header = applyComment(arena, file_path, header_writer.buffered());
+                    const header = try applyComment(arena, file_path, header_raw);
 
                     const first_bytes = blk: {
                         const file_handle = try cwd.openFile(io, file_path, .{ .mode = .read_only });
@@ -54,6 +60,7 @@ pub fn main(init: std.process.Init) !u8 {
                     };
 
                     if (!std.mem.eql(u8, header, first_bytes)) {
+                        return_code = 1;
                         std.debug.print("Missing license: {s}\n", .{file_path});
                     }
                 }
@@ -61,17 +68,18 @@ pub fn main(init: std.process.Init) !u8 {
         },
         .@"--apply" => {
             for (reuse_table.annotations) |annotation| {
+                var header_aw: std.Io.Writer.Allocating = .init(arena);
+                defer header_aw.deinit();
+
+                var header_writer = &header_aw.writer;
+                try header_writer.print(header_template, .{
+                    .copyright_text = annotation.spdx_file_copyright_text,
+                    .license_identifier = annotation.spdx_license_identifier,
+                });
+
+                const header_raw: []const u8 = header_writer.buffered();
                 for (try annotation.parsePaths(arena, io)) |file_path| {
-                    var header_aw: std.Io.Writer.Allocating = .init(arena);
-                    defer header_aw.deinit();
-
-                    var header_writer = &header_aw.writer;
-                    try header_writer.print(header_template, .{
-                        .copyright_text = annotation.spdx_file_copyright_text,
-                        .license_identifier = annotation.spdx_license_identifier,
-                    });
-
-                    const header = applyComment(arena, file_path, header_writer.buffered());
+                    const header = try applyComment(arena, file_path, header_raw);
 
                     const file_content = blk: {
                         const file_handle = try cwd.openFile(io, file_path, .{ .mode = .read_only });
@@ -111,65 +119,7 @@ pub fn main(init: std.process.Init) !u8 {
         },
     }
 
-    return 0;
-}
-
-fn applyComment(arena: std.mem.Allocator, file_path: []const u8, content: []const u8) []const u8 {
-    const basename = std.Io.Dir.path.basename(file_path);
-    const extension = std.Io.Dir.path.extension(basename);
-
-    const eql = std.mem.eql;
-
-    if (extension.len > 0) {
-        if (eql(u8, ".zig", extension)) {
-            return applyLineComment(arena, content, "//");
-        } else if (eql(u8, ".zon", extension)) {
-            return applyLineComment(arena, content, "//");
-        } else if (eql(u8, ".toml", extension)) {
-            return applyLineComment(arena, content, "#");
-        } else if (eql(u8, ".janet", extension)) {
-            return applyLineComment(arena, content, "//");
-        } else if (eql(u8, ".md", extension)) {
-            return applyBlockComment(arena, content, "<!--", "-->");
-        } else {
-            std.debug.panic("Unexpected file extension: {s}", .{extension});
-        }
-    } else {
-        if (eql(u8, ".gitignore", basename)) {
-            return applyLineComment(arena, content, "#");
-        } else if (eql(u8, ".envrc", basename)) {
-            return applyLineComment(arena, content, "#");
-        } else if (eql(u8, "justfile", basename)) {
-            return applyLineComment(arena, content, "#");
-        } else {
-            std.debug.panic("Unexpected file: {s}", .{extension});
-        }
-    }
-}
-
-fn applyLineComment(arena: std.mem.Allocator, content: []const u8, comment_token: []const u8) []const u8 {
-    var aw: std.Io.Writer.Allocating = .init(arena);
-    defer aw.deinit();
-
-    var writer = &aw.writer;
-
-    var iterator = std.mem.splitAny(u8, content, "\n");
-    while (iterator.next()) |line| {
-        writer.print("{s} {s}\n", .{ comment_token, line }) catch @panic("");
-    }
-
-    return aw.toOwnedSlice() catch @panic("");
-}
-
-fn applyBlockComment(arena: std.mem.Allocator, content: []const u8, comment_token_start: []const u8, comment_token_end: []const u8) []const u8 {
-    var aw: std.Io.Writer.Allocating = .init(arena);
-    defer aw.deinit();
-
-    var writer = &aw.writer;
-
-    writer.print("{s}\n{s}\n{s}\n", .{ comment_token_start, content, comment_token_end }) catch @panic("");
-
-    return aw.toOwnedSlice() catch @panic("");
+    return return_code;
 }
 
 const helpMessage =
@@ -177,10 +127,6 @@ const helpMessage =
     \\  --check: checks for license headers in all files
     \\  --apply: apply license headers in all files
 ;
-const CmdlineOptions = enum {
-    @"--check",
-    @"--apply",
-};
 
 const ReuseTable = struct {
     version: u8,
@@ -199,8 +145,8 @@ const ReuseTable = struct {
 
             if (std.mem.endsWith(u8, path, glob)) {
                 const dir_path = path[0 .. path.len - glob.len];
-                var dir = root_dir.openDir(io, dir_path, .{ .iterate = true }) catch @panic("Failed to open dir");
-                var dir_walker = dir.walk(arena) catch @panic("Failed to initialize walker");
+                var dir = try root_dir.openDir(io, dir_path, .{ .iterate = true });
+                var dir_walker = try dir.walk(arena);
                 var files: std.ArrayList([]const u8) = .empty;
                 defer files.deinit(arena);
 
@@ -222,7 +168,7 @@ const ReuseTable = struct {
         }
     };
 
-    pub fn fromToml(arena: std.mem.Allocator, toml: []const u8) ReuseTable {
+    pub fn fromToml(arena: std.mem.Allocator, toml: []const u8) !ReuseTable {
         var toml_iterator = std.mem.tokenizeAny(u8, toml, "\n");
 
         // Parse the reuse version
@@ -242,7 +188,7 @@ const ReuseTable = struct {
         }
 
         // Parse the annotations
-        var annotations_array = std.ArrayList(Annotation).initCapacity(arena, 10) catch @panic("Failed to initialize annotations_array OOM");
+        var annotations_array = try std.ArrayList(Annotation).initCapacity(arena, 10);
         defer annotations_array.deinit(arena);
 
         var annotation_current_index: usize = undefined;
@@ -283,16 +229,74 @@ const ReuseTable = struct {
     }
 
     // returns a json string slice thats caller owned
-    pub fn toJson(reuse_table: *const ReuseTable, arena: std.mem.Allocator) []const u8 {
-        return std.json.Stringify.valueAlloc(arena, reuse_table, .{ .whitespace = .indent_2 }) catch @panic("Failed to serialize ReuseTable to json");
+    pub fn toJson(reuse_table: *const ReuseTable, arena: std.mem.Allocator) ![]const u8 {
+        return try std.json.Stringify.valueAlloc(arena, reuse_table, .{ .whitespace = .indent_2 });
     }
 
     // returns a zon string slice thats caller owned
-    pub fn toZon(reuse_table: *const ReuseTable, arena: std.mem.Allocator) []const u8 {
+    pub fn toZon(reuse_table: *const ReuseTable, arena: std.mem.Allocator) ![]const u8 {
         var aw: std.Io.Writer.Allocating = .init(arena);
         defer aw.deinit();
 
-        std.zon.stringify.serialize(reuse_table, .{}, &aw.writer) catch @panic("Failed to serialize ReuseTable to zon: writer error");
-        return aw.toOwnedSlice() catch @panic("Failed to serialize ReuseTable to zon: OOM");
+        try std.zon.stringify.serialize(reuse_table, .{}, &aw.writer);
+        return try aw.toOwnedSlice();
     }
 };
+
+fn applyComment(arena: std.mem.Allocator, file_path: []const u8, content: []const u8) ![]const u8 {
+    const basename = std.Io.Dir.path.basename(file_path);
+    const extension = std.Io.Dir.path.extension(basename);
+
+    const eql = std.mem.eql;
+
+    if (extension.len > 0) {
+        if (eql(u8, ".zig", extension)) {
+            return try applyLineComment(arena, content, "//");
+        } else if (eql(u8, ".zon", extension)) {
+            return try applyLineComment(arena, content, "//");
+        } else if (eql(u8, ".toml", extension)) {
+            return try applyLineComment(arena, content, "#");
+        } else if (eql(u8, ".janet", extension)) {
+            return try applyLineComment(arena, content, "//");
+        } else if (eql(u8, ".md", extension)) {
+            return try applyBlockComment(arena, content, "<!--", "-->");
+        } else {
+            std.debug.panic("Unexpected file extension: {s}", .{extension});
+        }
+    } else {
+        if (eql(u8, ".gitignore", basename)) {
+            return try applyLineComment(arena, content, "#");
+        } else if (eql(u8, ".envrc", basename)) {
+            return try applyLineComment(arena, content, "#");
+        } else if (eql(u8, "justfile", basename)) {
+            return try applyLineComment(arena, content, "#");
+        } else {
+            std.debug.panic("Unexpected file: {s}", .{extension});
+        }
+    }
+}
+
+fn applyLineComment(arena: std.mem.Allocator, content: []const u8, comment_token: []const u8) ![]const u8 {
+    var aw: std.Io.Writer.Allocating = .init(arena);
+    defer aw.deinit();
+
+    var writer = &aw.writer;
+
+    var iterator = std.mem.splitAny(u8, content, "\n");
+    while (iterator.next()) |line| {
+        try writer.print("{s} {s}\n", .{ comment_token, line });
+    }
+
+    return try aw.toOwnedSlice();
+}
+
+fn applyBlockComment(arena: std.mem.Allocator, content: []const u8, block_comment_start_token: []const u8, block_comment_end_token: []const u8) ![]const u8 {
+    var aw: std.Io.Writer.Allocating = .init(arena);
+    defer aw.deinit();
+
+    var writer = &aw.writer;
+
+    try writer.print("{s}\n{s}\n{s}\n", .{ block_comment_start_token, content, block_comment_end_token });
+
+    return try aw.toOwnedSlice();
+}
