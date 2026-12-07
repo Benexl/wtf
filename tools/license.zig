@@ -21,15 +21,15 @@ pub fn main(init: std.process.Init) !u8 {
         return 1;
     }
 
-    const header_template =
-        \\SPDX-FileCopyrightText: {[copyright_text]s}
-        \\SPDX-License-Identifier: {[license_identifier]s}
-    ;
-
     const cmdline_option = if (std.meta.stringToEnum(CmdlineOptions, args[1])) |cmdline_option| cmdline_option else {
         std.debug.print("Unknown option: {s}\n{s}\n", .{ args[1], helpMessage });
         return 1;
     };
+
+    const header_template =
+        \\SPDX-FileCopyrightText: {[copyright_text]s}
+        \\SPDX-License-Identifier: {[license_identifier]s}
+    ;
 
     var return_code: u8 = 0;
     const cwd: std.Io.Dir = .cwd();
@@ -128,7 +128,7 @@ const helpMessage =
     \\  --apply: apply license headers in all files
 ;
 
-// Represents the reuse toml structure
+/// Represents the reuse toml structure
 const ReuseTable = struct {
     version: u8,
     annotations: []Annotation = &.{},
@@ -139,7 +139,7 @@ const ReuseTable = struct {
         spdx_file_copyright_text: []const u8 = "",
         spdx_license_identifier: []const u8 = "",
 
-        // Returns a slice of paths relative to cwd that are caller owned
+        /// Returns a slice of paths relative to cwd that are caller owned
         pub fn parsePaths(annotation: *const Annotation, arena: std.mem.Allocator, io: std.Io) ![][]const u8 {
             var root_dir: std.Io.Dir = .cwd();
             const glob = "/**";
@@ -170,7 +170,7 @@ const ReuseTable = struct {
         }
     };
 
-    // Returns a ReuseTable thats caller owned
+    /// Returns a ReuseTable thats caller owned
     pub fn fromToml(arena: std.mem.Allocator, toml: []const u8) !ReuseTable {
         var toml_iterator = std.mem.tokenizeAny(u8, toml, "\n");
 
@@ -231,12 +231,12 @@ const ReuseTable = struct {
         };
     }
 
-    // returns a json string slice thats caller owned
+    /// returns a json string slice thats caller owned
     pub fn toJson(reuse_table: *const ReuseTable, arena: std.mem.Allocator) ![]const u8 {
         return try std.json.Stringify.valueAlloc(arena, reuse_table, .{ .whitespace = .indent_2 });
     }
 
-    // returns a zon string slice thats caller owned
+    /// returns a zon string slice thats caller owned
     pub fn toZon(reuse_table: *const ReuseTable, arena: std.mem.Allocator) ![]const u8 {
         var aw: std.Io.Writer.Allocating = .init(arena);
         defer aw.deinit();
@@ -246,6 +246,7 @@ const ReuseTable = struct {
     }
 };
 
+/// Returns a commented string thats caller owned
 fn applyComment(arena: std.mem.Allocator, file_path: []const u8, content: []const u8) ![]const u8 {
     const basename = std.Io.Dir.path.basename(file_path);
     const extension = std.Io.Dir.path.extension(basename);
@@ -279,6 +280,7 @@ fn applyComment(arena: std.mem.Allocator, file_path: []const u8, content: []cons
     }
 }
 
+/// Returns a line commented string thats caller owned
 fn applyLineComment(arena: std.mem.Allocator, content: []const u8, comment_token: []const u8) ![]const u8 {
     var aw: std.Io.Writer.Allocating = .init(arena);
     defer aw.deinit();
@@ -293,6 +295,7 @@ fn applyLineComment(arena: std.mem.Allocator, content: []const u8, comment_token
     return try aw.toOwnedSlice();
 }
 
+/// Returns a block commented string thats caller owned
 fn applyBlockComment(arena: std.mem.Allocator, content: []const u8, block_comment_start_token: []const u8, block_comment_end_token: []const u8) ![]const u8 {
     var aw: std.Io.Writer.Allocating = .init(arena);
     defer aw.deinit();
