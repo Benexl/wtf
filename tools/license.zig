@@ -39,7 +39,7 @@ pub fn main(init: std.process.Init) !u8 {
                 var header_aw: std.Io.Writer.Allocating = .init(arena);
                 defer header_aw.deinit();
 
-                var header_writer = &header_aw.writer;
+                const header_writer = &header_aw.writer;
                 try header_writer.print(header_template, .{
                     .copyright_text = annotation.spdx_file_copyright_text,
                     .license_identifier = annotation.spdx_license_identifier,
@@ -55,7 +55,7 @@ pub fn main(init: std.process.Init) !u8 {
 
                         var buffer: [4096]u8 = undefined;
                         var freader = file_handle.reader(io, &buffer);
-                        var reader = &freader.interface;
+                        const reader = &freader.interface;
                         break :blk try reader.readAllocShort(arena, header.len);
                     };
 
@@ -71,7 +71,7 @@ pub fn main(init: std.process.Init) !u8 {
                 var header_aw: std.Io.Writer.Allocating = .init(arena);
                 defer header_aw.deinit();
 
-                var header_writer = &header_aw.writer;
+                const header_writer = &header_aw.writer;
                 try header_writer.print(header_template, .{
                     .copyright_text = annotation.spdx_file_copyright_text,
                     .license_identifier = annotation.spdx_license_identifier,
@@ -87,7 +87,7 @@ pub fn main(init: std.process.Init) !u8 {
 
                         var buffer: [4096]u8 = undefined;
                         var freader = file_handle.reader(io, &buffer);
-                        var reader = &freader.interface;
+                        const reader = &freader.interface;
 
                         break :blk try reader.allocRemaining(arena, .unlimited);
                     };
@@ -102,7 +102,7 @@ pub fn main(init: std.process.Init) !u8 {
 
                             var buffer: [4096]u8 = undefined;
                             var twriter = temp_file_handle.writer(io, &buffer);
-                            var writer = &twriter.interface;
+                            const writer = &twriter.interface;
 
                             _ = try writer.write(header);
                             _ = try writer.write(file_content);
@@ -128,6 +128,7 @@ const helpMessage =
     \\  --apply: apply license headers in all files
 ;
 
+// Represents the reuse toml structure
 const ReuseTable = struct {
     version: u8,
     annotations: []Annotation = &.{},
@@ -138,6 +139,7 @@ const ReuseTable = struct {
         spdx_file_copyright_text: []const u8 = "",
         spdx_license_identifier: []const u8 = "",
 
+        // Returns a slice of paths relative to cwd that are caller owned
         pub fn parsePaths(annotation: *const Annotation, arena: std.mem.Allocator, io: std.Io) ![][]const u8 {
             var root_dir: std.Io.Dir = .cwd();
             const glob = "/**";
@@ -168,6 +170,7 @@ const ReuseTable = struct {
         }
     };
 
+    // Returns a ReuseTable thats caller owned
     pub fn fromToml(arena: std.mem.Allocator, toml: []const u8) !ReuseTable {
         var toml_iterator = std.mem.tokenizeAny(u8, toml, "\n");
 
@@ -280,7 +283,7 @@ fn applyLineComment(arena: std.mem.Allocator, content: []const u8, comment_token
     var aw: std.Io.Writer.Allocating = .init(arena);
     defer aw.deinit();
 
-    var writer = &aw.writer;
+    const writer = &aw.writer;
 
     var iterator = std.mem.splitAny(u8, content, "\n");
     while (iterator.next()) |line| {
@@ -294,7 +297,7 @@ fn applyBlockComment(arena: std.mem.Allocator, content: []const u8, block_commen
     var aw: std.Io.Writer.Allocating = .init(arena);
     defer aw.deinit();
 
-    var writer = &aw.writer;
+    const writer = &aw.writer;
 
     try writer.print("{s}\n{s}\n{s}\n", .{ block_comment_start_token, content, block_comment_end_token });
 
