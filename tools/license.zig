@@ -49,14 +49,14 @@ pub fn main(init: std.process.Init) !u8 {
                 for (try annotation.parsePaths(arena, io)) |file_path| {
                     const header = try applyComment(arena, file_path, header_raw);
 
-                    const first_bytes = init: {
+                    const first_bytes = blk: {
                         const file_handle = try cwd.openFile(io, file_path, .{ .mode = .read_only });
                         defer file_handle.close(io);
 
                         var buffer: [4096]u8 = undefined;
                         var freader = file_handle.reader(io, &buffer);
                         const reader = &freader.interface;
-                        break :init try reader.readAllocShort(arena, header.len);
+                        break :blk try reader.readAllocShort(arena, header.len);
                     };
 
                     if (!std.mem.eql(u8, header, first_bytes)) {
@@ -81,7 +81,7 @@ pub fn main(init: std.process.Init) !u8 {
                 for (try annotation.parsePaths(arena, io)) |file_path| {
                     const header = try applyComment(arena, file_path, header_raw);
 
-                    const file_content = init: {
+                    const file_content = blk: {
                         const file_handle = try cwd.openFile(io, file_path, .{ .mode = .read_only });
                         defer file_handle.close(io);
 
@@ -89,7 +89,7 @@ pub fn main(init: std.process.Init) !u8 {
                         var freader = file_handle.reader(io, &buffer);
                         const reader = &freader.interface;
 
-                        break :init try reader.allocRemaining(arena, .unlimited);
+                        break :blk try reader.allocRemaining(arena, .unlimited);
                     };
 
                     if (!std.mem.startsWith(u8, file_content, header)) {
