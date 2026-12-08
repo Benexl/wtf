@@ -297,7 +297,7 @@ const CommentToken = enum {
         return aw.toOwnedSlice();
     }
 
-    inline fn toStringFmt(token: CommentToken) []const u8 {
+    inline fn toStringFmt(comptime token: CommentToken) []const u8 {
         return switch (token) {
             .double_slash => "// {s}\n",
             .hash => "# {s}\n",
