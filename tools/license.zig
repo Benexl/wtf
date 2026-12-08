@@ -47,7 +47,7 @@ pub fn main(init: std.process.Init) !u8 {
 
                 const header_raw: []const u8 = header_writer.buffered();
                 for (try annotation.parsePaths(arena, io)) |file_path| {
-                    const header = try applyComment(arena, file_path, header_raw);
+                    const header = try CommentToken.apply(arena, file_path, header_raw);
 
                     const first_bytes = blk: {
                         const file_handle = try cwd.openFile(io, file_path, .{ .mode = .read_only });
@@ -79,7 +79,7 @@ pub fn main(init: std.process.Init) !u8 {
 
                 const header_raw: []const u8 = header_writer.buffered();
                 for (try annotation.parsePaths(arena, io)) |file_path| {
-                    const header = try applyComment(arena, file_path, header_raw);
+                    const header = try CommentToken.apply(arena, file_path, header_raw);
 
                     const file_content = blk: {
                         const file_handle = try cwd.openFile(io, file_path, .{ .mode = .read_only });
@@ -246,63 +246,63 @@ const ReuseTable = struct {
     }
 };
 
-/// Returns a commented string thats caller owned
-fn applyComment(arena: std.mem.Allocator, file_path: []const u8, content: []const u8) ![]const u8 {
-    const basename = std.Io.Dir.path.basename(file_path);
-    const extension = std.Io.Dir.path.extension(basename);
+const CommentToken = enum {
+    double_slash,
+    hash,
+    c_style,
+    html,
 
-    const eql = std.mem.eql;
+    const by_file_type = std.StaticStringMap(CommentToken).initComptime(.{
+        .{ ".zig", .double_slash },
+        .{ ".zon", .double_slash },
+        .{ ".janet", .double_slash },
+        .{ ".toml", .hash },
+        .{ ".md", .html },
+        .{ ".gitignore", .hash },
+        .{ ".envrc", .hash },
+        .{ "justfile", .hash },
+    });
 
-    if (extension.len > 0) {
-        if (eql(u8, ".zig", extension)) {
-            return try applyLineComment(arena, content, "//");
-        } else if (eql(u8, ".zon", extension)) {
-            return try applyLineComment(arena, content, "//");
-        } else if (eql(u8, ".toml", extension)) {
-            return try applyLineComment(arena, content, "#");
-        } else if (eql(u8, ".janet", extension)) {
-            return try applyLineComment(arena, content, "//");
-        } else if (eql(u8, ".md", extension)) {
-            return try applyBlockComment(arena, content, "<!--", "-->");
+    /// Returns a commented string thats caller owned
+    pub fn apply(arena: std.mem.Allocator, file_path: []const u8, content: []const u8) ![]const u8 {
+        const file_type = blk: {
+            const extension = std.Io.Dir.path.extension(file_path);
+            if (extension.len == 0) {
+                break :blk std.Io.Dir.path.basename(file_path);
+            } else {
+                break :blk extension;
+            }
+        };
+
+        var aw: std.Io.Writer.Allocating = .init(arena);
+        defer aw.deinit();
+
+        const writer = &aw.writer;
+        if (by_file_type.get(file_type)) |token| {
+            switch (token) {
+                inline .double_slash, .hash => |t| {
+                    var iterator = std.mem.splitAny(u8, content, "\n");
+                    while (iterator.next()) |line| {
+                        try writer.print(t.toStringFmt(), .{line});
+                    }
+                },
+                inline .html, .c_style => |t| {
+                    try writer.print(t.toStringFmt(), .{content});
+                },
+            }
         } else {
-            std.debug.panic("Unexpected file extension: {s}", .{extension});
+            std.debug.panic("Unexpected file type: {s}", .{file_type});
         }
-    } else {
-        if (eql(u8, ".gitignore", basename)) {
-            return try applyLineComment(arena, content, "#");
-        } else if (eql(u8, ".envrc", basename)) {
-            return try applyLineComment(arena, content, "#");
-        } else if (eql(u8, "justfile", basename)) {
-            return try applyLineComment(arena, content, "#");
-        } else {
-            std.debug.panic("Unexpected file: {s}", .{extension});
-        }
-    }
-}
 
-/// Returns a line commented string thats caller owned
-fn applyLineComment(arena: std.mem.Allocator, content: []const u8, comment_token: []const u8) ![]const u8 {
-    var aw: std.Io.Writer.Allocating = .init(arena);
-    defer aw.deinit();
-
-    const writer = &aw.writer;
-
-    var iterator = std.mem.splitAny(u8, content, "\n");
-    while (iterator.next()) |line| {
-        try writer.print("{s} {s}\n", .{ comment_token, line });
+        return aw.toOwnedSlice();
     }
 
-    return try aw.toOwnedSlice();
-}
-
-/// Returns a block commented string thats caller owned
-fn applyBlockComment(arena: std.mem.Allocator, content: []const u8, block_comment_start_token: []const u8, block_comment_end_token: []const u8) ![]const u8 {
-    var aw: std.Io.Writer.Allocating = .init(arena);
-    defer aw.deinit();
-
-    const writer = &aw.writer;
-
-    try writer.print("{s}\n{s}\n{s}\n", .{ block_comment_start_token, content, block_comment_end_token });
-
-    return try aw.toOwnedSlice();
-}
+    inline fn toStringFmt(token: CommentToken) []const u8 {
+        return switch (token) {
+            .double_slash => "// {s}\n",
+            .hash => "# {s}\n",
+            .html => "<!--\n{s}\n-->",
+            .c_style => "/*\n{s}\n*/",
+        };
+    }
+};
