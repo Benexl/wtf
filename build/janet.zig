@@ -8,12 +8,13 @@ const Options = struct {
     strip: bool,
 };
 
-pub fn addJanetLibrary(b: *std.Build, options: Options) *std.Build.Step.Compile {
+pub fn addLibrary(b: *std.Build, options: Options) *std.Build.Step.Compile {
     const upstream = b.dependency("janet", .{});
 
     const bootstrap_exe = b.addExecutable(.{
         .name = "janet-bootstrap",
         .root_module = b.createModule(.{
+            .optimize = .debug,
             .target = b.graph.host,
             .link_libc = true,
         }),
@@ -56,7 +57,7 @@ pub fn addJanetLibrary(b: *std.Build, options: Options) *std.Build.Step.Compile 
     return lib;
 }
 
-pub fn parseJanetVersion(url: []const u8) std.SemanticVersion {
+pub fn parseVersion(url: []const u8) std.SemanticVersion {
     const tag_marker = "/tags/v";
     const idx = std.mem.indexOf(u8, url, tag_marker) orelse @panic("Failed to parse Janet url");
     var rest = url[idx + tag_marker.len ..];

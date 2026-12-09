@@ -3,8 +3,8 @@
 const std = @import("std");
 const build_zon = @import("build.zig.zon");
 
-const addJanetLibrary = @import("build/janet.zig").addJanetLibrary;
-const parseJanetVersion = @import("build/janet.zig").parseJanetVersion;
+const addJanetLibrary = @import("build/janet.zig").addLibrary;
+const parseJanetVersion = @import("build/janet.zig").parseVersion;
 
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
