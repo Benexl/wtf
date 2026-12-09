@@ -36,8 +36,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
         .strip = strip,
     });
-    mod.addImport("c_janet", janet.root_module);
-    mod.linkLibrary(janet);
+    mod.addImport("c_janet", janet);
 
     const exe = b.addExecutable(.{
         .name = "wtf",

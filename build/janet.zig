@@ -8,7 +8,7 @@ const Options = struct {
     strip: bool,
 };
 
-pub fn addLibrary(b: *std.Build, options: Options) *std.Build.Step.Compile {
+pub fn addLibrary(b: *std.Build, options: Options) *std.Build.Module {
     const upstream = b.dependency("janet", .{});
 
     const bootstrap_exe = b.addExecutable(.{
@@ -39,13 +39,18 @@ pub fn addLibrary(b: *std.Build, options: Options) *std.Build.Step.Compile {
     });
     translation.addIncludePath(upstream.path("src/conf"));
     translation.addIncludePath(upstream.path("src/include"));
+    const mod = translation.createModule();
 
-    var lib = b.addLibrary(.{
+    const lib = b.addLibrary(.{
         .name = "janet",
         .linkage = .static,
-        .root_module = translation.createModule(),
+        .root_module = b.createModule(.{
+            .target = options.target,
+            .optimize = options.optimize,
+            .strip = options.strip,
+            .link_libc = true,
+        }),
     });
-    lib.root_module.strip = options.strip;
     lib.root_module.addIncludePath(upstream.path("src/conf"));
     lib.root_module.addIncludePath(upstream.path("src/include"));
     lib.root_module.addCSourceFile(.{
@@ -53,8 +58,9 @@ pub fn addLibrary(b: *std.Build, options: Options) *std.Build.Step.Compile {
         .language = .c,
         .flags = cflags,
     });
+    mod.linkLibrary(lib);
 
-    return lib;
+    return mod;
 }
 
 pub fn parseVersion(url: []const u8) std.SemanticVersion {
