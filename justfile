@@ -21,6 +21,12 @@ check:
 check-watch:
     zig build check --watch -fincremental
 
+test:
+    zig build test
+
+test-watch:
+    zig build test --watch -fincremental
+
 debug:
     @just build
     gdb ./zig-out/bin/wtf -ex 'break main.main' -ex 'run'
