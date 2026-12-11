@@ -5,8 +5,6 @@ const ansi = @import("ansi.zig");
 
 pub fn main(init: std.process.Init) !u8 {
     const io = init.io;
-    const gpa = init.gpa;
-    _ = gpa;
     const arena = init.arena.allocator();
 
     const args = try init.minimal.args.toSlice(arena);
@@ -34,7 +32,7 @@ fn printHelp(io: std.Io) void {
     var stdout: std.Io.File = .stdout();
     var buffer: [4096]u8 = undefined;
     var stdout_writer = stdout.writer(io, &buffer);
-    var writer = &stdout_writer.interface;
+    const writer = &stdout_writer.interface;
 
     writer.print(helpMsg, .{}) catch @panic("Failed to write");
 
@@ -47,7 +45,7 @@ const helpMsg =
 
 fn printVersion(io: std.Io) void {
     const version_txt =
-        \\{[bold]s}wtf{[reset]s}    v{[wtf_major]}.{[wtf_minor]}.{[wtf_patch]} GPL 3.0 Copyright © 30th, November 2026 Benexl Projects
+        \\{[bold]s}wtf{[reset]s}    v{[wtf_major]}.{[wtf_minor]}.{[wtf_patch]} GPL 3.0 Copyright © 30th, November 2026 Benexl and Contributors
         \\{[bold]s}Dependencies:{[reset]s}
         \\{[bold]s}Zig{[reset]s}    v{[zig_major]}.{[zig_minor]}.{[zig_patch]} MIT Copyright © Zig contributors
         \\{[bold]s}Janet{[reset]s}  v{[janet_major]}.{[janet_minor]}.{[janet_patch]} MIT Copyright © Calvin Rose and contributors
@@ -55,7 +53,7 @@ fn printVersion(io: std.Io) void {
     var stdout: std.Io.File = .stdout();
     var buffer: [512]u8 = undefined;
     var stdout_writer = stdout.writer(io, &buffer);
-    var writer = &stdout_writer.interface;
+    const writer = &stdout_writer.interface;
 
     writer.print(version_txt ++ "\n", .{
         .wtf_major = version.major,
