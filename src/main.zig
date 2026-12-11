@@ -89,3 +89,9 @@ const ExitCode = enum(u8) {
     ok = 0,
     unknown_option = 1,
 };
+
+test {
+    _ = @import("fuzzy_matcher.zig");
+    _ = @import("ansi.zig");
+    _ = @import("janet.zig");
+}
