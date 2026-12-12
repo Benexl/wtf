@@ -45,10 +45,10 @@ const helpMsg =
 
 fn printVersion(io: std.Io) void {
     const version_txt =
-        \\{[bold]s}wtf{[reset]s}    v{[wtf_major]}.{[wtf_minor]}.{[wtf_patch]} GPL 3.0 Copyright © 30th, November 2026 Benexl and Contributors
+        \\{[bold]s}wtf{[reset]s}    v{[wtf_version]f} GPL 3.0 Copyright © 30th, November 2026 Benexl and Contributors
         \\{[bold]s}Dependencies:{[reset]s}
-        \\{[bold]s}Zig{[reset]s}    v{[zig_major]}.{[zig_minor]}.{[zig_patch]} MIT Copyright © Zig contributors
-        \\{[bold]s}Janet{[reset]s}  v{[janet_major]}.{[janet_minor]}.{[janet_patch]} MIT Copyright © Calvin Rose and contributors
+        \\{[bold]s}Zig{[reset]s}    v{[zig_version]f} MIT Copyright © Zig contributors
+        \\{[bold]s}Janet{[reset]s}  v{[janet_version]f} MIT Copyright © Calvin Rose and contributors
     ;
     var stdout: std.Io.File = .stdout();
     var buffer: [512]u8 = undefined;
@@ -56,15 +56,9 @@ fn printVersion(io: std.Io) void {
     const writer = &stdout_writer.interface;
 
     writer.print(version_txt ++ "\n", .{
-        .wtf_major = version.major,
-        .wtf_minor = version.minor,
-        .wtf_patch = version.patch,
-        .zig_major = zig_version.major,
-        .zig_minor = zig_version.minor,
-        .zig_patch = zig_version.patch,
-        .janet_major = janet_version.major,
-        .janet_minor = janet_version.minor,
-        .janet_patch = janet_version.patch,
+        .wtf_version = version,
+        .zig_version = zig_version,
+        .janet_version = janet_version,
         .bold = ansi.bold,
         .reset = ansi.reset,
     }) catch @panic("Failed to write");
