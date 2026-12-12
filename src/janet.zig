@@ -1,5 +1,7 @@
 // SPDX-FileCopyrightText: 30th November, 2026 Benexl and Contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
+const std = @import("std");
+
 const c = @import("c_janet");
 
 pub const init = c.janet_init;
@@ -21,3 +23,16 @@ pub const cfuns = [_]c.JanetReg{
     .{ .name = "add", .cfun = add, .documentation = "" },
     .{ .name = null, .cfun = null, .documentation = null },
 };
+
+comptime {
+    const expected_version = @import("build_options").janet_version;
+    const version = std.SemanticVersion{
+        .major = c.JANET_VERSION_MAJOR,
+        .minor = c.JANET_VERSION_MINOR,
+        .patch = c.JANET_VERSION_PATCH,
+    };
+
+    if (version.major != expected_version.major) {
+        @compileError(std.fmt.comptimePrint("Janet version mismatch. Expected {f} but found {f}", .{ expected_version, version }));
+    }
+}
