@@ -9,58 +9,73 @@ const Options = struct {
 };
 
 pub fn addLibrary(b: *std.Build, options: Options) *std.Build.Module {
-    const upstream = b.dependency("janet", .{});
-
-    const bootstrap_exe = b.addExecutable(.{
-        .name = "janet-bootstrap",
-        .root_module = b.createModule(.{
-            .optimize = .debug,
-            .target = b.graph.host,
-            .link_libc = true,
-        }),
-    });
-    bootstrap_exe.root_module.addIncludePath(upstream.path("src/conf"));
-    bootstrap_exe.root_module.addIncludePath(upstream.path("src/include"));
-    bootstrap_exe.root_module.addCSourceFiles(.{
-        .root = upstream.path(""),
-        .files = bootstrap_files,
-        .flags = cflags ++ .{"-DJANET_BOOTSTRAP"},
-    });
-    const bootstrap_run = b.addRunArtifact(bootstrap_exe);
-    bootstrap_run.addDirectoryArg2(upstream.path(""), .{});
-    const janet_c = bootstrap_run.captureStdOut(.{ .basename = "janet.c" });
-    _ = bootstrap_run.captureStdErr(.{});
-
-    const translation = b.addTranslateC(.{
-        .root_source_file = upstream.path("src/include/janet.h"),
-        .target = options.target,
-        .optimize = options.optimize,
-        .link_libc = true,
-    });
-    translation.addIncludePath(upstream.path("src/conf"));
-    translation.addIncludePath(upstream.path("src/include"));
-    const mod = translation.createModule();
-
-    const lib = b.addLibrary(.{
-        .name = "janet",
-        .linkage = .static,
-        .root_module = b.createModule(.{
+    if (b.systemIntegrationOption("janet", .{})) {
+        const janet_h = b.addWriteFiles().add("janet.h", "#include <janet.h>\n");
+        const translation = b.addTranslateC(.{
+            .root_source_file = janet_h,
             .target = options.target,
             .optimize = options.optimize,
-            .strip = options.strip,
             .link_libc = true,
-        }),
-    });
-    lib.root_module.addIncludePath(upstream.path("src/conf"));
-    lib.root_module.addIncludePath(upstream.path("src/include"));
-    lib.root_module.addCSourceFile(.{
-        .file = janet_c,
-        .language = .c,
-        .flags = cflags,
-    });
-    mod.linkLibrary(lib);
+        });
+        const mod = translation.createModule();
 
-    return mod;
+        mod.linkSystemLibrary("janet", .{});
+
+        return mod;
+    } else {
+        const upstream = b.dependency("janet", .{});
+
+        const bootstrap_exe = b.addExecutable(.{
+            .name = "janet-bootstrap",
+            .root_module = b.createModule(.{
+                .optimize = .debug,
+                .target = b.graph.host,
+                .link_libc = true,
+            }),
+        });
+        bootstrap_exe.root_module.addIncludePath(upstream.path("src/conf"));
+        bootstrap_exe.root_module.addIncludePath(upstream.path("src/include"));
+        bootstrap_exe.root_module.addCSourceFiles(.{
+            .root = upstream.path(""),
+            .files = bootstrap_files,
+            .flags = cflags ++ .{"-DJANET_BOOTSTRAP"},
+        });
+        const bootstrap_run = b.addRunArtifact(bootstrap_exe);
+        bootstrap_run.addDirectoryArg2(upstream.path(""), .{});
+        const janet_c = bootstrap_run.captureStdOut(.{ .basename = "janet.c" });
+        _ = bootstrap_run.captureStdErr(.{});
+
+        const translation = b.addTranslateC(.{
+            .root_source_file = upstream.path("src/include/janet.h"),
+            .target = options.target,
+            .optimize = options.optimize,
+            .link_libc = true,
+        });
+        translation.addIncludePath(upstream.path("src/conf"));
+        translation.addIncludePath(upstream.path("src/include"));
+        const mod = translation.createModule();
+
+        const lib = b.addLibrary(.{
+            .name = "janet",
+            .linkage = .static,
+            .root_module = b.createModule(.{
+                .target = options.target,
+                .optimize = options.optimize,
+                .strip = options.strip,
+                .link_libc = true,
+            }),
+        });
+        lib.root_module.addIncludePath(upstream.path("src/conf"));
+        lib.root_module.addIncludePath(upstream.path("src/include"));
+        lib.root_module.addCSourceFile(.{
+            .file = janet_c,
+            .language = .c,
+            .flags = cflags,
+        });
+        mod.linkLibrary(lib);
+
+        return mod;
+    }
 }
 
 pub fn parseVersion(url: []const u8) std.SemanticVersion {
