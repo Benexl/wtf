@@ -1,11 +1,14 @@
 // SPDX-FileCopyrightText: 30th November, 2026 Benexl and Contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 const std = @import("std");
+const startsWith = std.mem.startsWith;
 
 const CmdlineOptions = enum {
     @"--check",
     @"--apply",
 };
+
+const annotations_skip: std.StaticStringMap(void) = .initComptime(.{});
 
 pub fn main(init: std.process.Init) !u8 {
     const arena = init.arena.allocator();
@@ -36,6 +39,7 @@ pub fn main(init: std.process.Init) !u8 {
     switch (cmdline_option) {
         .@"--check" => {
             for (reuse_table.annotations) |annotation| {
+                if (annotations_skip.has(annotation.path)) continue;
                 var header_aw: std.Io.Writer.Allocating = .init(arena);
                 defer header_aw.deinit();
 
@@ -68,6 +72,8 @@ pub fn main(init: std.process.Init) !u8 {
         },
         .@"--apply" => {
             for (reuse_table.annotations) |annotation| {
+                if (annotations_skip.has(annotation.path)) continue;
+
                 var header_aw: std.Io.Writer.Allocating = .init(arena);
                 defer header_aw.deinit();
 
@@ -92,7 +98,7 @@ pub fn main(init: std.process.Init) !u8 {
                         break :blk try reader.allocRemaining(arena, .unlimited);
                     };
 
-                    if (!std.mem.startsWith(u8, file_content, header)) {
+                    if (!startsWith(u8, file_content, header)) {
                         std.debug.print("Applying license to: {s}\n", .{file_path});
 
                         const temp_file_path = try std.mem.join(arena, "", &.{ file_path, ".tmp" });
@@ -178,12 +184,12 @@ const ReuseTable = struct {
         var version: u8 = undefined;
         const version_start = "version = ";
         while (toml_iterator.next()) |line| {
-            if (std.mem.startsWith(u8, line, version_start)) {
+            if (startsWith(u8, line, version_start)) {
                 version = std.fmt.parseInt(u8, line[version_start.len..], 10) catch @panic("Invalid integer for reuse version");
                 break;
             }
 
-            if (!std.mem.startsWith(u8, line, "#")) {
+            if (!startsWith(u8, line, "#")) {
                 @panic("Only comments are allowed before versionkv");
             }
         } else {
@@ -210,16 +216,18 @@ const ReuseTable = struct {
                 }
 
                 annotations_array.appendAssumeCapacity(.{});
-            } else if (std.mem.startsWith(u8, line, path_start) and std.mem.endsWith(u8, line, "\"")) {
+            } else if (startsWith(u8, line, path_start) and std.mem.endsWith(u8, line, "\"")) {
                 annotations_array.items[annotation_current_index].path = line[path_start.len .. line.len - 1];
-            } else if (std.mem.startsWith(u8, line, precedence_start) and std.mem.endsWith(u8, line, "\"")) {
+            } else if (startsWith(u8, line, precedence_start) and std.mem.endsWith(u8, line, "\"")) {
                 annotations_array.items[annotation_current_index].precedence = line[precedence_start.len .. line.len - 1];
-            } else if (std.mem.startsWith(u8, line, spdx_file_copyright_text_start) and std.mem.endsWith(u8, line, "\"")) {
+            } else if (startsWith(u8, line, spdx_file_copyright_text_start) and std.mem.endsWith(u8, line, "\"")) {
                 annotations_array.items[annotation_current_index].spdx_file_copyright_text = line[spdx_file_copyright_text_start.len .. line.len - 1];
-            } else if (std.mem.startsWith(u8, line, spdx_license_identifier_start) and
+            } else if (startsWith(u8, line, spdx_license_identifier_start) and
                 std.mem.endsWith(u8, line, "\""))
             {
                 annotations_array.items[annotation_current_index].spdx_license_identifier = line[spdx_license_identifier_start.len .. line.len - 1];
+            } else if (startsWith(u8, line, "# ")) {
+                continue;
             } else {
                 std.debug.panic("Encountered an unexpected token during parsing: {s}", .{line});
             }

@@ -67,7 +67,7 @@ pub fn build(b: *std.Build) void {
     // tools
     const license_step = b.step("license", "Check wtf licensing");
     const license_exe = b.addExecutable(.{
-        .name = "wtf-license",
+        .name = "license",
         .root_module = b.createModule(.{
             .root_source_file = b.path("tools/license.zig"),
             .target = b.graph.host,
