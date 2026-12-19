@@ -65,6 +65,10 @@ pub fn build(b: *std.Build) void {
     check_step.dependOn(&check_exe.step);
 
     // tools
+    addToolLicense(b);
+}
+
+fn addToolLicense(b: *std.Build) void {
     const license_step = b.step("license", "Check wtf licensing");
     const license_exe = b.addExecutable(.{
         .name = "license",
