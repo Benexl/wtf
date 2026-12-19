@@ -19,13 +19,13 @@ check:
     zig build check
 
 check-watch:
-    zig build check --watch -fincremental
+    zig build check --watch -fincremental --error-style minimal
 
 test:
     zig build test
 
 test-watch:
-    zig build test --watch -fincremental
+    zig build test --watch -fincremental --error-style minimal
 
 debug:
     @just build
