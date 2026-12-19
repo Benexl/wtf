@@ -1,7 +1,6 @@
 // SPDX-FileCopyrightText: 30th November, 2026 Benexl and Contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 const std = @import("std");
-const ansi = @import("ansi.zig");
 
 const CmdlineOpts = enum {
     @"-h",
@@ -35,47 +34,66 @@ const Config = struct {
     verbose: bool = false,
 };
 
-fn printHelp(io: std.Io) std.Io.Writer.Error!void {
+fn printHelp(io: std.Io) PrintError!void {
     var stdout: std.Io.File = .stdout();
     var buffer: [4096]u8 = undefined;
     var stdout_writer = stdout.writer(io, &buffer);
-    const writer = &stdout_writer.interface;
 
-    try writer.print(helpMsg, .{});
+    const t: std.Io.Terminal = .{
+        .writer = &stdout_writer.interface,
+        .mode = try .detect(io, stdout, false, true),
+    };
 
-    try writer.flush();
+    try t.writer.print(helpMsg, .{});
+
+    try t.writer.flush();
 }
 
 const helpMsg =
     \\usage: wtf
 ;
 
-fn printVersion(io: std.Io) std.Io.Writer.Error!void {
-    const version_txt =
-        \\{[bold]s}wtf{[/]s}    v{[wtf_version]f} GPL 3.0 Copyright © 30th, November 2026 Benexl and Contributors
-        \\{[bold]s}Dependencies:{[/]s}
-        \\{[bold]s}Zig{[/]s}    v{[zig_version]f} MIT Copyright © Zig contributors
-        \\{[bold]s}Janet{[/]s}  v{[janet_version]f} MIT Copyright © Calvin Rose and contributors
-    ;
+fn printVersion(io: std.Io) PrintError!void {
     var stdout: std.Io.File = .stdout();
     var buffer: [4096]u8 = undefined;
     var stdout_writer = stdout.writer(io, &buffer);
-    const writer = &stdout_writer.interface;
 
-    try writer.print(version_txt ++ "\n", .{
-        .wtf_version = version,
-        .zig_version = zig_version,
-        .janet_version = janet_version,
-        .bold = ansi.bold,
-        .@"/" = ansi.reset,
-    });
+    const t: std.Io.Terminal = .{
+        .writer = &stdout_writer.interface,
+        .mode = try .detect(io, stdout, false, true),
+    };
 
-    try writer.flush();
+    const padding = 4;
+    try t.setColor(.bold);
+    try t.writer.print("wtf  ", .{});
+    try t.setColor(.reset);
+    try t.writer.splatByteAll(' ', padding);
+    try t.writer.print("v{f} GPL 3.0 Copyright © 30th, November 2026 Benexl and Contributors\n", .{version});
+
+    try t.setColor(.bold);
+    try t.writer.writeAll("Dependencies:\n");
+    try t.setColor(.reset);
+
+    try t.setColor(.bold);
+    try t.writer.print("Zig  ", .{});
+    try t.setColor(.reset);
+    try t.writer.splatByteAll(' ', padding);
+    try t.writer.print("v{f} MIT Copyright © Zig contributors\n", .{zig_version});
+
+    try t.setColor(.bold);
+    try t.writer.print("Janet", .{});
+    try t.setColor(.reset);
+    try t.writer.splatByteAll(' ', padding);
+    try t.writer.print("v{f} MIT Copyright © Calvin Rose and contributors\n", .{janet_version});
+
+    try t.writer.flush();
 }
 
 const version = @import("build_options").version;
 const zig_version = @import("build_options").zig_version;
 const janet_version = @import("build_options").janet_version;
+
+const PrintError = std.Io.Writer.Error || std.Io.Cancelable || std.Io.UnexpectedError;
 
 const ExitCode = enum(u8) {
     ok = 0,
@@ -84,6 +102,5 @@ const ExitCode = enum(u8) {
 
 test {
     _ = @import("fuzzy_matcher.zig");
-    _ = @import("ansi.zig");
     _ = @import("janet.zig");
 }
