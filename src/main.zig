@@ -44,14 +44,15 @@ fn printHelp(io: std.Io) PrintError!void {
         .mode = try .detect(io, stdout, false, true),
     };
 
-    try t.writer.print(helpMsg, .{});
+    try t.setColor(.bold);
+    try t.setColor(.green);
+    try t.writer.writeAll("Usage: ");
+    try t.setColor(.reset);
+
+    try t.writer.writeAll("wtf [OPTIONS]\n");
 
     try t.writer.flush();
 }
-
-const helpMsg =
-    \\usage: wtf
-;
 
 fn printVersion(io: std.Io) PrintError!void {
     var stdout: std.Io.File = .stdout();
@@ -63,11 +64,10 @@ fn printVersion(io: std.Io) PrintError!void {
         .mode = try .detect(io, stdout, false, true),
     };
 
-    const padding = 4;
     try t.setColor(.bold);
-    try t.writer.print("wtf  ", .{});
+    try t.writer.print("wtf", .{});
     try t.setColor(.reset);
-    try t.writer.splatByteAll(' ', padding);
+    try t.writer.splatByteAll(' ', 4);
     try t.writer.print("v{f} GPL 3.0 Copyright © 30th, November 2026 Benexl and Contributors\n", .{version});
 
     try t.setColor(.bold);
@@ -75,15 +75,15 @@ fn printVersion(io: std.Io) PrintError!void {
     try t.setColor(.reset);
 
     try t.setColor(.bold);
-    try t.writer.print("Zig  ", .{});
+    try t.writer.print("Zig", .{});
     try t.setColor(.reset);
-    try t.writer.splatByteAll(' ', padding);
+    try t.writer.splatByteAll(' ', 4);
     try t.writer.print("v{f} MIT Copyright © Zig contributors\n", .{zig_version});
 
     try t.setColor(.bold);
     try t.writer.print("Janet", .{});
     try t.setColor(.reset);
-    try t.writer.splatByteAll(' ', padding);
+    try t.writer.splatByteAll(' ', 2);
     try t.writer.print("v{f} MIT Copyright © Calvin Rose and contributors\n", .{janet_version});
 
     try t.writer.flush();
