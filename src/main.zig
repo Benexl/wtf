@@ -3,6 +3,13 @@
 const std = @import("std");
 const ansi = @import("ansi.zig");
 
+const CmdlineOpts = enum {
+    @"-h",
+    @"--help",
+    @"--verbose",
+    @"--version",
+};
+
 pub fn main(init: std.process.Init) !u8 {
     const io = init.io;
     const arena = init.arena.allocator();
@@ -13,8 +20,8 @@ pub fn main(init: std.process.Init) !u8 {
     if (args.len > 1) {
         if (std.meta.stringToEnum(CmdlineOpts, args[1])) |option| {
             switch (option) {
-                .@"-h", .@"--help" => printHelp(io),
-                .@"--version" => printVersion(io),
+                .@"-h", .@"--help" => try printHelp(io),
+                .@"--version" => try printVersion(io),
                 .@"--verbose" => config.verbose = true,
             }
         } else {
@@ -28,54 +35,47 @@ const Config = struct {
     verbose: bool = false,
 };
 
-fn printHelp(io: std.Io) void {
+fn printHelp(io: std.Io) std.Io.Writer.Error!void {
     var stdout: std.Io.File = .stdout();
     var buffer: [4096]u8 = undefined;
     var stdout_writer = stdout.writer(io, &buffer);
     const writer = &stdout_writer.interface;
 
-    writer.print(helpMsg, .{}) catch @panic("Failed to write");
+    try writer.print(helpMsg, .{});
 
-    writer.flush() catch @panic("Failed to flush");
+    try writer.flush();
 }
 
 const helpMsg =
     \\usage: wtf
 ;
 
-fn printVersion(io: std.Io) void {
+fn printVersion(io: std.Io) std.Io.Writer.Error!void {
     const version_txt =
-        \\{[bold]s}wtf{[reset]s}    v{[wtf_version]f} GPL 3.0 Copyright © 30th, November 2026 Benexl and Contributors
-        \\{[bold]s}Dependencies:{[reset]s}
-        \\{[bold]s}Zig{[reset]s}    v{[zig_version]f} MIT Copyright © Zig contributors
-        \\{[bold]s}Janet{[reset]s}  v{[janet_version]f} MIT Copyright © Calvin Rose and contributors
+        \\{[bold]s}wtf{[/]s}    v{[wtf_version]f} GPL 3.0 Copyright © 30th, November 2026 Benexl and Contributors
+        \\{[bold]s}Dependencies:{[/]s}
+        \\{[bold]s}Zig{[/]s}    v{[zig_version]f} MIT Copyright © Zig contributors
+        \\{[bold]s}Janet{[/]s}  v{[janet_version]f} MIT Copyright © Calvin Rose and contributors
     ;
     var stdout: std.Io.File = .stdout();
-    var buffer: [512]u8 = undefined;
+    var buffer: [4096]u8 = undefined;
     var stdout_writer = stdout.writer(io, &buffer);
     const writer = &stdout_writer.interface;
 
-    writer.print(version_txt ++ "\n", .{
+    try writer.print(version_txt ++ "\n", .{
         .wtf_version = version,
         .zig_version = zig_version,
         .janet_version = janet_version,
         .bold = ansi.bold,
-        .reset = ansi.reset,
-    }) catch @panic("Failed to write");
+        .@"/" = ansi.reset,
+    });
 
-    writer.flush() catch @panic("Failed to flush");
+    try writer.flush();
 }
 
 const version = @import("build_options").version;
 const zig_version = @import("build_options").zig_version;
 const janet_version = @import("build_options").janet_version;
-
-const CmdlineOpts = enum {
-    @"-h",
-    @"--help",
-    @"--verbose",
-    @"--version",
-};
 
 const ExitCode = enum(u8) {
     ok = 0,
