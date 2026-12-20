@@ -95,7 +95,8 @@ pub fn main(init: std.process.Init) !u8 {
                         var freader = file_handle.reader(io, &buffer);
                         const reader = &freader.interface;
 
-                        break :blk try reader.allocRemaining(arena, .unlimited);
+                        // The file will never be larger than a 1 MiB
+                        break :blk try reader.allocRemaining(arena, .limited(1024 * 1024));
                     };
 
                     if (!startsWith(u8, file_content, header)) {
@@ -154,6 +155,8 @@ const ReuseTable = struct {
             if (std.mem.endsWith(u8, path, glob)) {
                 const dir_path = path[0 .. path.len - glob.len];
                 var dir = try root_dir.openDir(io, dir_path, .{ .iterate = true });
+                defer dir.close(io);
+
                 var dir_walker = try dir.walk(arena);
                 var files: std.ArrayList([]const u8) = .empty;
                 defer files.deinit(arena);
