@@ -87,17 +87,7 @@ pub fn main(init: std.process.Init) !u8 {
                 for (try annotation.parsePaths(arena, io)) |file_path| {
                     const header = try CommentToken.apply(arena, file_path, header_raw);
 
-                    const file_content = blk: {
-                        const file_handle = try cwd.openFile(io, file_path, .{ .mode = .read_only });
-                        defer file_handle.close(io);
-
-                        var buffer: [4096]u8 = undefined;
-                        var freader = file_handle.reader(io, &buffer);
-                        const reader = &freader.interface;
-
-                        // The file will never be larger than a 1 MiB
-                        break :blk try reader.allocRemaining(arena, .limited(1024 * 1024));
-                    };
+                    const file_content = try cwd.readFileAlloc(io, file_path, arena, .limited(1024 * 1024));
 
                     if (!startsWith(u8, file_content, header)) {
                         std.debug.print("Applying license to: {s}\n", .{file_path});
